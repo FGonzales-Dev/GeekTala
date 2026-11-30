@@ -24,7 +24,9 @@ class NotesDao extends DatabaseAccessor<AppDatabase> with _$NotesDaoMixin {
         notesTagsTable,
         notesTagsTable.noteId.equalsExp(notesTable.id),
       ),
-    ])..where(notesTable.isDeleted.equals(false));
+    ])
+      ..where(notesTable.isDeleted.equals(false))
+      ..orderBy(_newestFirst);
     return query.watch().map(_groupByNote);
   }
 
@@ -40,6 +42,7 @@ class NotesDao extends DatabaseAccessor<AppDatabase> with _$NotesDaoMixin {
     } else {
       query.where(notesTable.folderId.equals(folderId));
     }
+    query.orderBy(_newestFirst);
     return query.watch().map(_groupByNote);
   }
 
@@ -68,6 +71,15 @@ class NotesDao extends DatabaseAccessor<AppDatabase> with _$NotesDaoMixin {
     });
   }
 
+  /// Most recently edited (or created) note first; id breaks ties so the
+  /// order is stable when two notes share a timestamp.
+  List<OrderingTerm> get _newestFirst => [
+    OrderingTerm.desc(notesTable.updatedAt),
+    OrderingTerm.desc(notesTable.id),
+  ];
+
+  /// Keeps the query's row order: [notesById] is a LinkedHashMap, so notes
+  /// come out in the order they were first seen.
   List<NoteWithTags> _groupByNote(List<TypedResult> rows) {
     final notesById = <String, NoteRow>{};
     final tagsById = <String, List<String>>{};

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:appflowy_editor/appflowy_editor.dart';
 import 'package:desktop_drop/desktop_drop.dart';
@@ -76,6 +77,21 @@ Map<String, BlockComponentBuilder> _blockComponentBuilders(bool desktop) => {
 /// whichever field had it *before* the tap's `onPressed` fires, so a live
 /// read would flip the toolbar out from under the user mid-tap.
 enum _ToolbarTarget { title, body }
+
+/// What was last written for one loaded note, as JSON strings. Saves that
+/// match it are skipped: the title listener also fires on cursor and
+/// selection moves, and every write bumps `updatedAt`, which orders the
+/// notes list — so a save without a real change would lift the note to
+/// the top just for being clicked.
+class _SavedContent {
+  _SavedContent({required this.body, required this.title});
+
+  String body;
+  String title;
+}
+
+String _titleSnapshot(StyledTitleController controller) =>
+    jsonEncode({'text': controller.text, 'runs': controller.runs});
 
 const _titleColorSwatches = [
   '#EF4444',
@@ -204,9 +220,17 @@ class _NoteEditorBodyState extends ConsumerState<NoteEditorBody> {
     if (!mounted || note == null || widget.noteId != noteId) return;
 
     final editorState = EditorState(document: Document.fromJson(note.body));
+    final titleController = StyledTitleController(
+      text: note.title,
+      runs: note.titleStyle,
+    );
+    final saved = _SavedContent(
+      body: jsonEncode(editorState.document.toJson()),
+      title: _titleSnapshot(titleController),
+    );
     editorState.transactionStream.listen((event) {
       if (event.$1 == TransactionTime.after) {
-        _scheduleBodySave(noteId, editorState);
+        _scheduleBodySave(noteId, editorState, saved);
       }
     });
     // Pre-seeds a valid (but invisible until clicked) cursor position so the
@@ -228,12 +252,8 @@ class _NoteEditorBodyState extends ConsumerState<NoteEditorBody> {
       }
     });
 
-    final titleController = StyledTitleController(
-      text: note.title,
-      runs: note.titleStyle,
-    );
     titleController.addListener(() {
-      _scheduleTitleSave(noteId, titleController);
+      _scheduleTitleSave(noteId, titleController, saved);
     });
 
     final titleFocusNode = FocusNode();
@@ -309,10 +329,19 @@ class _NoteEditorBodyState extends ConsumerState<NoteEditorBody> {
 
   // The save closures capture the repository up front so they can still
   // run from `_teardown` (during dispose, where `ref` is off-limits).
-  void _scheduleBodySave(String noteId, EditorState editorState) {
+  void _scheduleBodySave(
+    String noteId,
+    EditorState editorState,
+    _SavedContent saved,
+  ) {
     final repository = ref.read(notesRepositoryProvider);
-    _pendingBodySave = () =>
-        repository.updateBody(noteId, editorState.document.toJson());
+    _pendingBodySave = () async {
+      final body = editorState.document.toJson();
+      final snapshot = jsonEncode(body);
+      if (snapshot == saved.body) return;
+      saved.body = snapshot;
+      await repository.updateBody(noteId, body);
+    };
     _bodyDebounceTimer?.cancel();
     _bodyDebounceTimer = Timer(_saveDebounce, () {
       final save = _pendingBodySave;
@@ -321,10 +350,22 @@ class _NoteEditorBodyState extends ConsumerState<NoteEditorBody> {
     });
   }
 
-  void _scheduleTitleSave(String noteId, StyledTitleController controller) {
+  void _scheduleTitleSave(
+    String noteId,
+    StyledTitleController controller,
+    _SavedContent saved,
+  ) {
     final repository = ref.read(notesRepositoryProvider);
-    _pendingTitleSave = () =>
-        repository.updateTitle(noteId, controller.text, style: controller.runs);
+    _pendingTitleSave = () async {
+      final snapshot = _titleSnapshot(controller);
+      if (snapshot == saved.title) return;
+      saved.title = snapshot;
+      await repository.updateTitle(
+        noteId,
+        controller.text,
+        style: controller.runs,
+      );
+    };
     _titleDebounceTimer?.cancel();
     _titleDebounceTimer = Timer(_saveDebounce, () {
       final save = _pendingTitleSave;
