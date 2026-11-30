@@ -19,6 +19,10 @@ import 'package:noote/features/notes_list/widgets/notes_list_pane.dart';
 import 'package:noote/features/folders/mobile_folders_home.dart';
 import 'package:noote/features/notes_list/widgets/mobile_folder_screen.dart';
 import 'package:noote/features/shell/widgets/desktop_shell.dart';
+import 'package:noote/features/shell/widgets/app_sidebar.dart';
+import 'package:noote/features/shell/widgets/pane_toggle_buttons.dart';
+import 'package:appflowy_editor/appflowy_editor.dart' show AppFlowyEditor;
+import 'package:flutter/services.dart';
 
 /// The real routes (without sign-in). Desktop: moving between the main
 /// screens updates one page in place rather than sliding in new copies.
@@ -91,6 +95,60 @@ void main() {
         identical(tester.element(find.byType(NotesListPane)), list),
         isTrue,
       );
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
+  });
+
+  testWidgets('desktop: side panes hide and come back', (tester) async {
+    await tester.runAsync(() async {
+      final router = await pumpApp(tester, const Size(1200, 800));
+      router.go('/notes/api-auth-flow');
+      await settle(tester, 4);
+      expect(find.byType(AppSidebar), findsOneWidget);
+      expect(find.byType(NotesListPane), findsOneWidget);
+
+      Future<void> press({bool shift = false}) async {
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        if (shift) await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.backslash);
+        if (shift) await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await settle(tester, 2);
+      }
+
+      // The focus button hides both, and brings both back.
+      await tester.tap(find.byType(FocusToggleButton));
+      await settle(tester, 2);
+      expect(find.byType(AppSidebar), findsNothing);
+      expect(find.byType(NotesListPane), findsNothing);
+      await tester.tap(find.byType(FocusToggleButton));
+      await settle(tester, 2);
+      expect(find.byType(AppSidebar), findsOneWidget);
+      expect(find.byType(NotesListPane), findsOneWidget);
+
+      // The sidebar button hides just the folders.
+      await tester.tap(find.byType(SidebarToggleButton));
+      await settle(tester, 2);
+      expect(find.byType(AppSidebar), findsNothing);
+      expect(find.byType(NotesListPane), findsOneWidget);
+
+      // Shortcuts work while typing in the note body.
+      await tester.tap(find.byType(AppFlowyEditor));
+      await settle(tester, 2);
+      await press();
+      expect(find.byType(AppSidebar), findsOneWidget);
+      await press(shift: true);
+      expect(find.byType(AppSidebar), findsNothing);
+      expect(find.byType(NotesListPane), findsNothing);
+
+      // With no note open there's no button to bring them back, so they
+      // show anyway.
+      router.go('/');
+      await settle(tester, 2);
+      expect(find.byType(AppSidebar), findsOneWidget);
+      expect(find.byType(NotesListPane), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox.shrink());
       await Future<void>.delayed(const Duration(milliseconds: 100));

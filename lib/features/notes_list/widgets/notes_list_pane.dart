@@ -16,6 +16,7 @@ import '../../note_editor/markdown_io.dart';
 import '../../shell/providers/pane_widths_provider.dart';
 import '../../shell/providers/selected_folder_provider.dart';
 import '../../shell/providers/selected_tag_provider.dart';
+import '../../shell/widgets/pane_toggle_buttons.dart';
 import '../providers/note_selection_provider.dart';
 import 'note_list_tile.dart';
 
@@ -108,15 +109,19 @@ class NotesListPane extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  headerLabel,
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: theme.colorScheme.onSurface,
+                const SidebarToggleButton(),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    headerLabel,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: theme.colorScheme.onSurface,
+                    ),
                   ),
                 ),
                 if (!searching && taggedTag == null) ...[
@@ -146,22 +151,26 @@ class NotesListPane extends ConsumerWidget {
                     ),
                   )
                 : ListView(
-              children: [
-                for (final note in notes)
-                  NoteListTile(
-                    key: ValueKey(note.id),
-                    note: note,
-                    tagsById: tagsById,
-                    selected: selection.isEmpty
-                        ? note.id == selectedNoteId
-                        : selection.contains(note.id),
-                    // Dragging a selected note takes the whole selection.
-                    group: selection.contains(note.id) ? selectedNotes : const [],
-                    searchTerms: searching ? highlightTerms(query) : const [],
-                    onTap: () => onTap(note),
+                    children: [
+                      for (final note in notes)
+                        NoteListTile(
+                          key: ValueKey(note.id),
+                          note: note,
+                          tagsById: tagsById,
+                          selected: selection.isEmpty
+                              ? note.id == selectedNoteId
+                              : selection.contains(note.id),
+                          // Dragging a selected note takes the whole selection.
+                          group: selection.contains(note.id)
+                              ? selectedNotes
+                              : const [],
+                          searchTerms: searching
+                              ? highlightTerms(query)
+                              : const [],
+                          onTap: () => onTap(note),
+                        ),
+                    ],
                   ),
-              ],
-            ),
           ),
         ],
       ),
@@ -187,7 +196,10 @@ class _ImportMarkdownButton extends ConsumerWidget {
         _ => importMarkdownNote(context, ref, folderId: folderId),
       },
       itemBuilder: (context) => [
-        const PopupMenuItem(value: 'file', child: Text('Import Markdown File…')),
+        const PopupMenuItem(
+          value: 'file',
+          child: Text('Import Markdown File…'),
+        ),
         if (canImportFolders)
           const PopupMenuItem(value: 'folder', child: Text('Import Folder…')),
       ],

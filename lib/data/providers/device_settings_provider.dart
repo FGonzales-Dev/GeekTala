@@ -7,6 +7,8 @@ abstract final class DeviceSettingKeys {
   static const themeMode = 'pref.theme_mode';
   static const sidebarWidth = 'pref.sidebar_width';
   static const notesListWidth = 'pref.notes_list_width';
+  static const sidebarHidden = 'pref.sidebar_hidden';
+  static const focusMode = 'pref.focus_mode';
   static const pasteMarkdown = 'pref.paste_markdown';
   static const autoSync = 'pref.auto_sync';
   static const collapsedFolders = 'pref.collapsed_folders';

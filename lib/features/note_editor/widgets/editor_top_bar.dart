@@ -9,6 +9,7 @@ import '../../../core/widgets/sync_status_indicator.dart';
 import '../../../data/models/note.dart';
 import '../../../data/providers/folders_providers.dart';
 import '../../../data/providers/notes_providers.dart';
+import '../../shell/widgets/pane_toggle_buttons.dart';
 import '../markdown_io.dart';
 
 /// `.editor-topbar` — breadcrumb, sync status, collaborators, and the ••• menu.
@@ -34,6 +35,8 @@ class EditorTopBar extends ConsumerWidget {
       ),
       child: Row(
         children: [
+          const FocusToggleButton(),
+          const SizedBox(width: 10),
           Expanded(
             child: RichText(
               text: TextSpan(
