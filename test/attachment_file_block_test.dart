@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:noote/core/theme/app_theme.dart';
+import 'package:path/path.dart' as p;
 import 'package:noote/data/attachments/attachment_refs.dart';
 import 'package:noote/data/database/app_database.dart';
 import 'package:noote/data/providers/attachments_provider.dart';
@@ -65,7 +66,7 @@ void main() {
               pdfFirstPageProvider.overrideWithValue(
                 (path) => SizedBox(
                   height: 200,
-                  child: Text('first page of ${path.split('/').last}'),
+                  child: Text('first page of ${p.basename(path)}'),
                 ),
               ),
             ],
